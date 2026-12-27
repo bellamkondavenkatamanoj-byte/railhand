@@ -1,0 +1,26 @@
+# One-click setup for Render: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: railhand
+    runtime: node
+    plan: starter # the disk needs a paid plan
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/me
+    disk:
+      name: data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE
+        value: /data/railhand.db
+      - key: SECURE_COOKIES
+        value: "1"
+      - key: AI_DAILY_LIMIT
+        value: "50"
+      - key: INVITE_CODE
+        generateValue: true
+      - key: ANTHROPIC_API_KEY
+        sync: false # Render asks for it; never write it here

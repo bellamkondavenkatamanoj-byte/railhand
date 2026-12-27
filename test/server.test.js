@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-process.env.DATABASE = ':memory:';
+process.env.DATABASE = ':memory:'; process.env.INVITE_CODE = 'let-me-in';
 for (const k of ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_PROFILE']) delete process.env[k];
 const { server, isPublic, outbound } = await import('../server.js');
 await new Promise(r => server.listen(0, '127.0.0.1', r));
@@ -18,8 +18,9 @@ test('accounts, saving, running, webhooks and separation between users', async (
   const a = {}, b = {}, id = 'workflow-1';
   assert.equal((await call(a, 'GET', '/api/workflows')).status, 401);
   assert.equal((await call(a, 'POST', '/api/signup', { email: 'a@x.io', password: 'short' })).status, 400);
-  assert.equal((await call(a, 'POST', '/api/signup', { email: 'a@x.io', password: 'longenough1' })).status, 200);
-  await call(b, 'POST', '/api/signup', { email: 'b@x.io', password: 'longenough1' });
+  assert.equal((await call(a, 'POST', '/api/signup', { email: 'a@x.io', password: 'longenough1' })).status, 403);
+  assert.equal((await call(a, 'POST', '/api/signup', { email: 'a@x.io', password: 'longenough1', invite: 'let-me-in' })).status, 200);
+  await call(b, 'POST', '/api/signup', { email: 'b@x.io', password: 'longenough1', invite: 'let-me-in' });
   assert.equal((await call({}, 'POST', '/api/login', { email: 'a@x.io', password: 'wrongwrong1' })).status, 401);
   const saved = await call(a, 'PUT', `/api/workflows/${id}`, { ...wf, live: true });
   assert.equal(saved.status, 200);

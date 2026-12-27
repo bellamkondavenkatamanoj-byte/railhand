@@ -15,6 +15,8 @@ const env = process.env, PUBLIC = path.join(path.dirname(fileURLToPath(import.me
 const MODEL = env.CLAUDE_MODEL || 'claude-opus-5-6', AI_DAILY = Number(env.AI_DAILY_LIMIT || 200);
 const hasAI = !!(env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN || env.ANTHROPIC_PROFILE);
 const claude = hasAI ? new Anthropic() : null;
+// Sign-up needs INVITE_CODE when it is set. A public (HTTPS) server without one takes no new accounts.
+const INVITE = env.INVITE_CODE || '', signup = INVITE ? 'invite' : env.SECURE_COOKIES === '1' ? 'closed' : 'open';
 const kdf = promisify(scrypt), token = () => randomBytes(24).toString('base64url'), sha = s => createHash('sha256').update(s).digest('hex');
 
 const db = new DatabaseSync(env.DATABASE || 'railhand.db');
@@ -165,12 +167,18 @@ const pub = row => ({ ...JSON.parse(row.doc), id: row.id, live: !!row.live, hook
 async function api(req, res, url) {
   const [, , what, id, act] = url.pathname.split('/'), key = `${req.method} ${what}`;
   const user = cookie(req) ? q.session.get(sha(cookie(req)), Date.now()) : null;
-  if (key === 'GET me') return { user: user ? { email: user.email } : null, ai: hasAI };
+  if (key === 'GET me') return { user: user ? { email: user.email } : null, ai: hasAI, signup };
   if (key === 'POST signup' || key === 'POST login') {
-    limit(`auth:${req.socket.remoteAddress}`, 20, 600000);
+    limit(`auth:${req.socket.remoteAddress}`, 200, 600000); // behind a host's proxy everyone shares this one
     const b = await json(req), email = String(b.email || '').trim().toLowerCase(), pass = String(b.password || '');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) throw fail(400, 'Enter a full email address.');
     if (pass.length < 10 || pass.length > 200) throw fail(400, 'Use a password of at least 10 characters.');
+    limit(`email:${email}`, 10, 600000);
+    if (key === 'POST signup') {
+      if (signup === 'closed') throw fail(403, 'New accounts are closed. The owner can set INVITE_CODE to open them.');
+      const same = timingSafeEqual(Buffer.from(sha(String(b.invite || '').trim())), Buffer.from(sha(INVITE)));
+      if (signup === 'invite' && !same) throw fail(403, 'That invite code is not right.');
+    }
     const known = q.userBy.get(email);
     if (key === 'POST signup') {
       if (known) throw fail(409, 'That email already has an account. Sign in instead.');
@@ -182,7 +190,7 @@ async function api(req, res, url) {
       if (!known || !timingSafeEqual(got, Buffer.from(known.hash, 'hex'))) throw fail(401, 'That email and password do not match.');
       signIn(res, known.id);
     }
-    return { user: { email }, ai: hasAI };
+    return { user: { email }, ai: hasAI, signup };
   }
   if (!user) throw fail(401, 'Sign in first.');
   switch (key) {

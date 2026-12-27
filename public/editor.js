@@ -267,8 +267,8 @@ $('del-wf').onclick = async () => {
   toast(`${gone.name} deleted`, 'Undo', () => addFlow(gone));
 };
 $('live').onchange = async e => { wf.live = e.target.checked; if (await save()) toast(wf.live ? 'Live. It now runs by itself' : 'Switched off'); drawSide(); };
-$('account').onclick = async () => { if (busy) return; if (saveTimer) await save(); if (session.user) { await session.leave().catch(() => { session.user = null; }); return load(); } $('auth-err').textContent = ''; $('dlg-auth').showModal(); };
-$('auth').onsubmit = async e => { e.preventDefault(); const b = e.submitter; b.disabled = true; try { await session.enter(b.value || 'login', $('email').value, $('password').value); $('password').value = ''; $('dlg-auth').close(); await load(); } catch (x) { $('auth-err').textContent = x.message; } finally { b.disabled = false; } };
+$('account').onclick = async () => { if (busy) return; if (saveTimer) await save(); if (session.user) { await session.leave().catch(() => { session.user = null; }); return load(); } $('auth-err').textContent = ''; $('invite-row').hidden = session.signup !== 'invite'; $('signup').hidden = session.signup === 'closed'; $('dlg-auth').showModal(); };
+$('auth').onsubmit = async e => { e.preventDefault(); const b = e.submitter; b.disabled = true; try { await session.enter(b.value || 'login', $('email').value, $('password').value, $('invite').value); $('password').value = ''; $('dlg-auth').close(); await load(); } catch (x) { $('auth-err').textContent = x.message; } finally { b.disabled = false; } };
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => busy || tab(b.dataset.tab));
 

@@ -103,6 +103,7 @@
 ANTHROPIC_API_KEY=... npm start</code></pre>
     <div class="scroll"><table><thead><tr><th>Setting</th><th>What it does</th></tr></thead><tbody>
       <tr><td><code>ANTHROPIC_API_KEY</code></td><td>Connects the AI steps and Draw it</td></tr>
+      <tr><td><code>INVITE_CODE</code></td><td>People need this code to create an account</td></tr>
       <tr><td><code>AI_DAILY_LIMIT</code></td><td>AI steps per account per day, 200 unless set</td></tr>
       <tr><td><code>RESEND_API_KEY</code>, <code>MAIL_FROM</code></td><td>Turn on the Send email step</td></tr>
       <tr><td><code>SECURE_COOKIES=1</code></td><td>Set this when the site is served over HTTPS</td></tr>
@@ -145,8 +146,9 @@ ANTHROPIC_API_KEY=... npm start</code></pre>
 <dialog id="dlg-auth" aria-labelledby="auth-h"><form id="auth"><h2 id="auth-h">Sign in</h2>
   <label for="email">Email</label><input id="email" type="email" autocomplete="email" required>
   <label for="password">Password, at least 10 characters</label><input id="password" type="password" autocomplete="current-password" minlength="10" required>
+  <div id="invite-row" hidden><label for="invite">Invite code, only for a new account</label><input id="invite" autocomplete="off"></div>
   <p class="err" id="auth-err" role="alert"></p>
-  <div class="row"><button class="btn go" value="login">Sign in</button><button class="btn quiet" value="signup">Create account</button><button type="button" class="btn quiet" data-close>Cancel</button></div></form></dialog>
+  <div class="row"><button class="btn go" value="login">Sign in</button><button class="btn quiet" value="signup" id="signup">Create account</button><button type="button" class="btn quiet" data-close>Cancel</button></div></form></dialog>
 <div id="toast" role="status" hidden></div>
 <script type="module" src="main.js"></script>
 </body>

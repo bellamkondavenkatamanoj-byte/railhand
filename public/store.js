@@ -47,8 +47,8 @@ export const remote = {
 export const session = {
   server: false, user: null,
   async check() { try { const r = await fetch('api/me'); if (!r.ok || !/json/.test(r.headers.get('content-type'))) return; const j = await r.json(); if (!('user' in j)) return; this.server = true; this.set(j); } catch { /* no server: preview */ } },
-  set(j) { this.user = j.user; remote.ai = j.ai; },
-  async enter(how, email, password) { this.set(await api('POST', how, { email, password })); },
+  set(j) { this.user = j.user; remote.ai = j.ai; this.signup = j.signup; },
+  async enter(how, email, password, invite) { this.set(await api('POST', how, { email, password, invite })); },
   async leave() { await api('POST', 'logout'); this.user = null; },
 };
 export const store = () => session.user ? remote : local;
