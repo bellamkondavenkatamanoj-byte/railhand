@@ -8,11 +8,11 @@ export const TYPES = {
   webhook:  { group: 'Start', label: 'Webhook', about: 'Starts when another app sends JSON to its address.', icon: 'hook', trigger: true, fields: [] },
   schedule: { group: 'Start', label: 'Schedule', about: 'Starts again every so many minutes.', icon: 'clock', trigger: true,
     fields: [f('minutes', 'Every (minutes)', 'number', '60')] },
-  classify: { group: 'AI', label: 'Classify', about: 'Claude picks one label for a piece of text. Returns label and reason.', icon: 'tag', ai: true,
-    fields: [f('text', 'Text to read', 'area', '{{trigger.message}}'), f('labels', 'Labels, separated by commas', 'text', 'Billing, Bug, Sales'), f('hint', 'Guidance', 'area', '', { optional: true })] },
-  extract:  { group: 'AI', label: 'Extract fields', about: 'Claude pulls named fields out of free text.', icon: 'fields', ai: true,
+  classify: { group: 'AI', label: 'Classify', about: 'AI picks one label for a piece of text. Returns label, reason and confidence.', icon: 'tag', ai: true,
+    fields: [f('text', 'Text to read', 'area', '{{trigger.message}}'), f('labels', 'Labels, separated by commas', 'text', 'Billing, Bug, Sales'), f('hint', 'Guidance', 'area', '', { optional: true }), f('examples', 'Teach it: one per line, message => label', 'area', '', { optional: true, placeholder: 'My parcel is late => Delivery' })] },
+  extract:  { group: 'AI', label: 'Extract fields', about: 'AI pulls named fields out of free text.', icon: 'fields', ai: true,
     fields: [f('text', 'Text to read', 'area', '{{trigger.message}}'), f('fields', 'Field names, separated by commas', 'text', 'name, company, amount')] },
-  write:    { group: 'AI', label: 'Write text', about: 'Claude drafts a reply, summary or post. Returns text.', icon: 'pen', ai: true,
+  write:    { group: 'AI', label: 'Write text', about: 'AI drafts a reply, summary or post. Returns text.', icon: 'pen', ai: true,
     fields: [f('prompt', 'Instructions', 'area', 'Write a short, friendly reply to: {{trigger.message}}')] },
   if:       { group: 'Logic', label: 'If', about: 'Sends the run down Yes or No.', icon: 'fork',
     fields: [f('left', 'Value', 'text', '{{trigger.amount}}'),
@@ -121,7 +121,7 @@ export function aiRequest(type, p) {
   if (type === 'classify') {
     const labels = list(p.labels);
     if (!labels.length) throw new Error('Add at least one label');
-    return { prompt: `Choose the one label that fits the content best.\nLabels: ${labels.join(', ')}\n${p.hint ? `Guidance: ${show(p.hint)}\n` : ''}${data}\nReturn JSON with "label" (exactly one of the labels) and "reason" (one short sentence).`,
+    return { prompt: `Choose the one label that fits the content best.\nLabels: ${labels.join(', ')}\n${p.hint ? `Guidance: ${show(p.hint)}\n` : ''}${p.examples ? `Examples, as message => label:\n${show(p.examples)}\n` : ''}${data}\nReturn JSON with "label" (exactly one of the labels) and "reason" (one short sentence).`,
       schema: obj({ label: { type: 'string', enum: labels }, reason: { type: 'string' } }) };
   }
   if (type === 'extract') {
@@ -138,7 +138,7 @@ async function step(n, scope, ax) {
   switch (n.type) {
     case 'classify': case 'extract': case 'write': {
       const out = await ax.ai(n.type, p);
-      if (n.type === 'classify' && !list(p.labels).includes(out?.label)) throw new Error('Claude answered with a label that is not on the list');
+      if (n.type === 'classify' && !list(p.labels).includes(out?.label)) throw new Error('The AI answered with a label that is not on the list');
       return out;
     }
     case 'if': return { result: test(p.left, p.op, p.right) ? 'Yes' : 'No' };
@@ -254,17 +254,4 @@ export function planResult(j) {
   const hard = validate(wf).filter(m => !m.includes('is empty'));
   if (hard.length) throw new Error(hard[0]);
   return layout(wf);
-}
-
-/** Rough offline stand-in for Claude, used only by the preview and always marked as a dry run. */
-export function offlineAI(type, p) {
-  const text = show(p.text).toLowerCase();
-  const words = { billing: 'refund charge invoice card paid bill price', bug: 'error crash broken bug fail blank stuck', sales: 'demo quote seats buy plan pricing team', hot: 'budget soon month seats ready', cold: 'student curious someday', praise: 'love great thanks', idea: 'wish could add would' };
-  if (type === 'classify') {
-    const labels = list(p.labels), score = l => l.toLowerCase().split(/\W+/).reduce((s, w) => s + (text.includes(w) ? 2 : 0) + (words[w]?.split(' ').filter(k => text.includes(k)).length || 0), 0);
-    const best = labels.reduce((a, b) => score(b) > score(a) ? b : a, labels[0]);
-    return { dryRun: true, label: best, reason: 'Matched on keywords; Claude was not asked.' };
-  }
-  if (type === 'extract') return { dryRun: true, ...Object.fromEntries(fieldNames(p.fields).map(n => [n, /amount|total|budget|price/.test(n) ? (text.match(/[\d,]+(\.\d+)?/)?.[0] || '').replace(/,/g, '') : /mail/.test(n) ? (text.match(/\S+@\S+\.\w+/)?.[0] || '') : `sample ${n}`])) };
-  return { dryRun: true, text: 'Sample text. Claude writes this part when it is connected.' };
 }

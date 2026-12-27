@@ -6,7 +6,10 @@
   "engines": { "node": ">=22.13" },
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server.js",
-    "test": "node --disable-warning=ExperimentalWarning --test"
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js",
+    "data": "python3 train/fetch-data.py",
+    "train": "node train/train.js --final",
+    "demo": "node train/demo.js"
   },
   "dependencies": { "@anthropic-ai/sdk": "^1.25.0" }
 }

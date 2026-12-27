@@ -3,12 +3,14 @@ import https from 'node:https';
 import net from 'node:net';
 import dns from 'node:dns';
 import path from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { readFile } from 'node:fs/promises';
 import { randomBytes, scrypt, timingSafeEqual, createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import Anthropic from '@anthropic-ai/sdk';
+import { think, draft } from './public/brain.js';
 import { run, validate, aiRequest, planRequest, planResult, TYPES } from './public/engine.js';
 
 const env = process.env, PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
@@ -17,6 +19,9 @@ const hasAI = !!(env.ANTHROPIC_API_KEY || env.ANTHROPIC_AUTH_TOKEN || env.ANTHRO
 const claude = hasAI ? new Anthropic() : null;
 // Sign-up needs INVITE_CODE when it is set. A public (HTTPS) server without one takes no new accounts.
 const INVITE = env.INVITE_CODE || '', signup = INVITE ? 'invite' : env.SECURE_COOKIES === '1' ? 'closed' : 'open';
+// Who does the AI steps: Claude if it has a key, else any free OpenAI-style API, else the built-in model.
+const FREE = env.FREE_AI_URL && env.FREE_AI_MODEL ? { url: env.FREE_AI_URL.replace(/\/$/, ''), model: env.FREE_AI_MODEL, key: env.FREE_AI_KEY } : null;
+const engine = hasAI ? 'claude' : FREE ? 'free-api' : 'built-in';
 const kdf = promisify(scrypt), token = () => randomBytes(24).toString('base64url'), sha = s => createHash('sha256').update(s).digest('hex');
 
 const db = new DatabaseSync(env.DATABASE || 'railhand.db');
@@ -79,11 +84,24 @@ export function outbound({ method, url, headers = {}, body }) {
   });
 }
 
+/** Groq, Google AI Studio, OpenRouter, Ollama and others all speak this format. */
+export async function askFree(prompt, schema, api = FREE) {
+  let r; try {
+    r = await fetch(api.url + '/chat/completions', { method: 'POST', signal: AbortSignal.timeout(90000), headers: { 'Content-Type': 'application/json', ...(api.key && { Authorization: `Bearer ${api.key}` }) },
+      body: JSON.stringify({ model: api.model, response_format: { type: 'json_object' }, messages: [{ role: 'user', content: `${prompt}\n\nAnswer with JSON only.` }] }) });
+  } catch { throw fail(502, 'The free AI address did not answer.'); }
+  if (r.status === 429) throw fail(503, 'The free AI limit is used up for now. Try again later.');
+  if (!r.ok) throw fail(502, `The free AI address answered ${r.status}.`);
+  let out; try { out = JSON.parse((await r.json()).choices[0].message.content.replace(/^\s*```(?:json)?|```\s*$/g, '')); } catch { throw fail(502, 'The free AI did not answer in the right format.'); }
+  for (const k of schema.required) if (!out || !Object.hasOwn(out, k)) throw fail(502, `The free AI left out "${k}".`);
+  return out;
+}
+
 async function ask({ prompt, schema }, user) {
-  if (!claude) throw fail(503, 'Claude is not connected. Set ANTHROPIC_API_KEY on the server.');
   const day = new Date().toISOString().slice(0, 10), u = q.user.get(user), used = u.ai_day === day ? u.ai_used : 0;
   if (used >= AI_DAILY) throw fail(429, `This account has used its ${AI_DAILY} AI steps for today.`);
   q.ai.run(day, used + 1, user);
+  if (!claude) return askFree(prompt, schema);
   let res;
   try {
     res = await claude.beta.messages.create({
@@ -104,7 +122,7 @@ async function ask({ prompt, schema }, user) {
 }
 
 const adapters = user => ({
-  ai: (type, p) => ask(aiRequest(type, p), user),
+  ai: async (type, p) => engine === 'built-in' ? think(type, p) : ask(aiRequest(type, p), user),
   http: outbound,
   sleep: ms => new Promise(r => setTimeout(r, ms)),
   save: (table, row) => { q.addRow.run(user, table.slice(0, 80), Date.now(), JSON.stringify(row)); },
@@ -167,7 +185,7 @@ const pub = row => ({ ...JSON.parse(row.doc), id: row.id, live: !!row.live, hook
 async function api(req, res, url) {
   const [, , what, id, act] = url.pathname.split('/'), key = `${req.method} ${what}`;
   const user = cookie(req) ? q.session.get(sha(cookie(req)), Date.now()) : null;
-  if (key === 'GET me') return { user: user ? { email: user.email } : null, ai: hasAI, signup };
+  if (key === 'GET me') return { user: user ? { email: user.email } : null, engine, signup };
   if (key === 'POST signup' || key === 'POST login') {
     limit(`auth:${req.socket.remoteAddress}`, 200, 600000); // behind a host's proxy everyone shares this one
     const b = await json(req), email = String(b.email || '').trim().toLowerCase(), pass = String(b.password || '');
@@ -190,7 +208,7 @@ async function api(req, res, url) {
       if (!known || !timingSafeEqual(got, Buffer.from(known.hash, 'hex'))) throw fail(401, 'That email and password do not match.');
       signIn(res, known.id);
     }
-    return { user: { email }, ai: hasAI, signup };
+    return { user: { email }, engine, signup };
   }
   if (!user) throw fail(401, 'Sign in first.');
   switch (key) {
@@ -223,13 +241,16 @@ async function api(req, res, url) {
     case 'GET records': return q.rows.all(user.id).map(r => ({ table: r.tbl, at: r.at, row: JSON.parse(r.row) }));
     case 'POST plan': {
       const text = String((await json(req)).text || '').trim().slice(0, 4000); if (!text) throw fail(400, 'Describe the workflow first.');
+      if (engine === 'built-in') return draft(text);
       const j = await ask(planRequest(text), user.id);
-      try { return planResult(j); } catch { throw fail(422, 'Claude\'s draft did not hold together. Try describing it another way.'); }
+      try { return planResult(j); } catch { throw fail(422, 'The AI\'s draft did not hold together. Try describing it another way.'); }
     }
   }
   throw fail(404, 'Nothing here.');
 }
 
+const packed = new Map(); // compressed files, by content
+function gz(file, data) { const old = packed.get(file); if (old?.data.equals(data)) return old.zip; const zip = gzipSync(data); packed.set(file, { data, zip }); return zip; }
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
 export const server = http.createServer(async (req, res) => {
   const send = (code, body) => { res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(body)); };
@@ -250,7 +271,9 @@ export const server = http.createServer(async (req, res) => {
     if (!['GET', 'HEAD'].includes(req.method)) throw fail(405, 'Not allowed.');
     const file = path.join(PUBLIC, decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname));
     if (!file.startsWith(PUBLIC + path.sep) || !MIME[path.extname(file)]) throw fail(404, 'Not found.');
-    const data = await readFile(file).catch(() => { throw fail(404, 'Not found.'); });
+    let data = await readFile(file).catch(() => { throw fail(404, 'Not found.'); });
+    res.setHeader('Vary', 'Accept-Encoding');
+    if (/\bgzip\b/.test(req.headers['accept-encoding'] || '')) { data = gz(file, data); res.setHeader('Content-Encoding', 'gzip'); }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(file)], 'Cache-Control': 'no-cache',
       'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" });
     res.end(req.method === 'HEAD' ? undefined : data);
@@ -263,5 +286,5 @@ export const server = http.createServer(async (req, res) => {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const port = Number(env.PORT || 3000);
   setInterval(tick, 10000).unref();
-  server.listen(port, () => console.log(`Railhand is on http://localhost:${port}  Claude: ${hasAI ? 'connected' : 'not connected'}`));
+  server.listen(port, () => console.log(`Railhand is on http://localhost:${port}  AI: ${engine}`));
 }

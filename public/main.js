@@ -18,10 +18,9 @@ function route(ev) {
 }
 addEventListener('hashchange', route);
 
-/* Home: a real run of the triage template with keyword matching in place of Claude */
+/* Home: a real run of the triage template, sorted by the built-in model */
 const MSGS = { 'Charged twice': 'I was charged twice this month. Can I get a refund?', 'Page is broken': 'The export page is stuck on a blank screen, looks like a bug.', 'Wants a demo': 'Could we get a demo and a quote for 40 seats?', 'Something else': 'Hello, do you have an office in Lisbon?' };
 const demo = fresh('triage'), paintDemo = st => { $('hero-map').innerHTML = still(demo, 'Support triage workflow', st); }; let turn = 0;
-demo.nodes.find(n => n.id === 'classify').params.labels = 'Other, Billing, Bug, Sales';
 $('hero-msgs').innerHTML = Object.keys(MSGS).map(k => `<button class="chip" aria-pressed="false">${k}</button>`).join('');
 async function send(b, pace) {
   const mine = ++turn, message = MSGS[b.textContent];
@@ -30,7 +29,7 @@ async function send(b, pace) {
   const f = follow(st => mine === turn && paintDemo(st), pace), r = await run(demo, { input: { email: 'sam@example.com', message }, adapters: quiet, onStep: (s, e) => mine === turn ? f.onStep(s, e) : undefined });
   if (mine !== turn) return; f.end(r);
   const label = r.steps.find(s => s.id === 'classify').output.label, to = { Billing: 'a reply is drafted', Bug: 'an issue is opened', Sales: 'sales is told' }[label];
-  $('hero-log').textContent = `“${message}” is ${label === 'Other' ? 'none of the three, so it is only logged' : `about ${label.toLowerCase()}, so ${to} and it is logged`}. This demo sorts on keywords; in the editor Claude does the reading.`;
+  $('hero-log').textContent = `“${message}” is ${label === 'Other' ? 'none of the three, so it is only logged' : `about ${label === 'Bug' ? 'a bug' : label.toLowerCase()}, so ${to} and it is logged`}. The built-in model is ${Math.round(r.steps.find(s => s.id === 'classify').output.confidence * 100)}% sure.`;
 }
 $('hero-msgs').onclick = e => { const b = e.target.closest('.chip'); if (b) send(b, 420); };
 send($('hero-msgs').firstElementChild, 0);
@@ -53,7 +52,7 @@ $('ask-home').onsubmit = async e => { e.preventDefault(); if (await planInto($('
 
 /* Pricing */
 const PLANS = [
-  { name: 'Self-hosted', price: 0, runs: Infinity, per: 'on your own server', has: ['Runs limited only by your machine', 'Every step type', 'Your own Anthropic key'], go: ['Read the setup', '#docs'] },
+  { name: 'Self-hosted', price: 0, runs: Infinity, per: 'on your own server', has: ['Runs limited only by your machine', 'Every step type', 'Free built-in AI, or your own key'], go: ['Read the setup', '#docs'] },
   { name: 'Team', price: 29, runs: 10000, per: 'a month', main: true, has: ['10,000 runs a month', 'Every step type', 'Schedules from one minute'], go: ['Try the editor', '#app'] },
   { name: 'Business', price: 149, runs: 100000, per: 'a month', has: ['100,000 runs a month', 'Every step type', 'Longer run history'], go: ['Try the editor', '#app'] }];
 $('plans').innerHTML = PLANS.map(p => `<article class="plan ${p.main ? 'main' : ''}"><h2>${p.name}</h2><p><strong>${p.price ? '$' + p.price : 'Free'}</strong> ${p.per}</p><ul>${p.has.map(x => `<li>${x}</li>`).join('')}</ul><a class="btn ${p.main ? '' : 'quiet'}" href="${p.go[1]}">${p.go[0]}</a></article>`).join('');

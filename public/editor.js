@@ -1,6 +1,6 @@
 import { TYPES, outs, edgeKey, defaults, validate, order, layout, list } from './engine.js';
 import { h, icon, drawMap, bounds, path } from './map.js';
-import { store, session, newId, claudeReady } from './store.js';
+import { store, session, newId } from './store.js';
 import { fresh } from './templates.js';
 
 const $ = id => document.getElementById(id), copy = structuredClone;
@@ -27,12 +27,13 @@ async function save() {
 }
 function step(from, to) { if (!from.length) return; to.push(snap()); Object.assign(wf, JSON.parse(from.pop())); if (!node(sel)) sel = null; last = null; touch(); draw(); drawSide(); }
 
+const AI = { claude: 'Claude', 'free-api': 'the free AI set up on the server', 'built-in': 'the free built-in model' };
 function notice(bad) {
   const issues = validate(wf), el = $('notice');
   el.classList.toggle('bad', !!bad);
   el.textContent = bad || (issues.length ? issues[0] + (issues.length > 1 ? ` And ${issues.length - 1} more to fix.` : '') :
-    session.user ? (store().ai ? 'Runs go out for real: messages are sent and addresses are called.' : 'Runs go out for real. AI steps need an Anthropic key on the server.') :
-    `Preview: ${store().ai ? 'Claude answers the AI steps, but ' : 'AI steps give sample answers, and '}messages and requests are shown, not sent. Work is kept in this browser.${session.server ? ' Sign in to run for real.' : ''}`);
+    session.user ? `Runs go out for real: messages are sent and addresses are called. AI steps use ${AI[store().engine]}.` :
+    `Preview: AI steps use ${AI[store().engine]}. Messages and requests are shown, not sent. Work is kept in this browser.${session.server ? ' Sign in to run for real.' : ''}`);
 }
 
 /* ---------- Drawing ---------- */
@@ -236,13 +237,13 @@ async function load() {
   $('account').hidden = !session.server; $('account').textContent = session.user ? 'Sign out' : 'Sign in'; $('account').title = session.user?.email || ''; $('live-wrap').hidden = !session.user;
   open(flows[0].id);
 }
-export const start = () => ready ??= (async () => { drawPalette(); await session.check(); await load(); claudeReady.then(() => notice()); })();
+export const start = () => ready ??= (async () => { drawPalette(); await session.check(); await load(); })();
 export const shown = () => start().then(fit, e => { ready = null; $('notice').textContent = `The editor could not load: ${e.message}`; });
 
 export async function planInto(text, err, btn) {
   if (!text.trim()) return err('Describe what should happen first.');
   const was = btn.textContent; btn.disabled = true; btn.textContent = 'Drawing';
-  try { await start(); await claudeReady; const doc = await store().plan(text); await addFlow(doc); return true; } catch (e) { err(e.message); } finally { btn.disabled = false; btn.textContent = was; }
+  try { await start(); const doc = await store().plan(text); await addFlow(doc); return true; } catch (e) { err(e.message); } finally { btn.disabled = false; btn.textContent = was; }
 }
 
 $('palette').onclick = e => { const b = e.target.closest('[data-add]'); if (b && !busy) add(b.dataset.add); };

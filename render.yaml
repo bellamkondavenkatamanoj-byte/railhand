@@ -22,5 +22,3 @@ services:
         value: "50"
       - key: INVITE_CODE
         generateValue: true
-      - key: ANTHROPIC_API_KEY
-        sync: false # Render asks for it; never write it here

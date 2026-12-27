@@ -7,7 +7,7 @@ const make = (key, name, blurb, sample, nodes, edges) => ({ key, name, blurb, wf
 export const TEMPLATES = [
   make('triage', 'Support triage', 'Reads each message, works out what it is about and sends it to the people who can answer, with a draft reply for billing.',
     { email: 'sam@example.com', message: 'I was charged twice this month. Can I get a refund on the second invoice?' },
-    [['start', 'webhook', 'New message'], ['classify', 'classify', 'What is it?'], ['route', 'switch', 'Pick a team'],
+    [['start', 'webhook', 'New message'], ['classify', 'classify', 'What is it?', { labels: 'Billing, Bug, Sales, Other' }], ['route', 'switch', 'Pick a team'],
      ['draft', 'write', 'Draft reply', { prompt: 'Write a short, friendly reply to this billing question. Promise nothing about refunds beyond a review within one working day.\n\n{{trigger.message}}' }],
      ['bug', 'http', 'Open an issue', { method: 'POST', url: 'https://api.example.com/issues', body: '{"title": "{{classify.reason}}", "body": "{{trigger.message}}"}' }],
      ['sales', 'slack', 'Tell sales', { url: 'https://hooks.slack.com/services/YOUR/WEBHOOK/HERE', text: 'New sales question from {{trigger.email}}: {{trigger.message}}' }],
