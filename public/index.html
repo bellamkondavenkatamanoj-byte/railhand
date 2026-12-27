@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Railhand workflow automation</title>
+<meta name="claude:search" content="Website and working editor for Railhand, an AI workflow automation tool in the style of n8n or Zapier. People draw workflows as a transit map, connect steps, run them with sample data and read the log. Includes templates, pricing and docs pages. Red, white and blue transit-map look.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Draw a workflow as a map, let Claude read and write along the way, and run it on a schedule or whenever another app calls.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f04a30'/%3E%3Cpath d='M4 22h8l8-12h8' fill='none' stroke='%23181412' stroke-width='5'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23fff' stroke='%23181412' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="brand" href="#home"><svg viewBox="0 0 44 24" width="44" height="24" aria-hidden="true"><path d="M2 19h12l13-14h15"/><circle cx="20.5" cy="12" r="6"/></svg>Railhand</a>
+  <nav aria-label="Main"><a href="#templates">Templates</a><a href="#pricing">Pricing</a><a href="#docs">Docs</a><a class="btn ink" href="#app">Open editor</a></nav>
+</header>
+
+<main id="main" tabindex="-1">
+<section data-view="home">
+  <div class="band red hero">
+    <div class="lead">
+      <h1>Automate the work between your apps</h1>
+      <div><p>Draw a workflow as a map. Claude reads, sorts and writes along the way, and everything else follows the lines you drew.</p>
+      <p class="row"><a class="btn ink" href="#app">Open the editor</a><a class="btn line" href="#templates">See templates</a></p></div>
+    </div>
+    <div class="board">
+      <div class="board-bar"><span id="hero-label">Send a message through</span><div class="row" id="hero-msgs" role="group" aria-labelledby="hero-label"></div></div>
+      <div class="scroll" id="hero-map"></div>
+      <p id="hero-log" aria-live="polite"></p>
+    </div>
+  </div>
+
+  <div class="band">
+    <h2>Fourteen kinds of stop</h2>
+    <p class="intro">Each does one job and hands its result to the next. The HTTP step reaches any app with an API.</p>
+    <div class="kinds" id="kinds"></div>
+  </div>
+
+  <div class="band blue">
+    <div class="two">
+      <div><h2>Say what you want, get a map to edit</h2>
+      <p>Claude turns a description into a workflow you can check, change and run. Nothing goes live until you switch it on.</p></div>
+      <form id="ask-home" class="ask"><label for="ask-home-text">What should happen?</label>
+        <textarea id="ask-home-text" rows="4" placeholder="When a customer writes in, work out if they are angry. If so, alert the team in Slack. Otherwise draft a reply."></textarea>
+        <button class="btn ink">Draw it</button></form>
+    </div>
+  </div>
+
+  <div class="band">
+    <h2>When a step fails, you see where and why</h2>
+    <p class="intro">Every run keeps what went in and out of each step. Steps can retry with a growing pause, then stop the run or carry on down the line.</p>
+    <div class="board"><div class="scroll" id="fail-map"></div><div class="log" id="fail-log"></div></div>
+    <p class="small">An example run. The site did not answer, so the If step sent it to the alarm.</p>
+  </div>
+
+  <div class="band tint">
+    <div class="split"><h2>Start from a working one</h2><a href="#templates">All templates</a></div>
+    <div class="cards" id="home-templates"></div>
+  </div>
+
+  <div class="band red close"><h2>Your first workflow takes a few minutes</h2><p class="row"><a class="btn ink" href="#app">Open the editor</a><a class="btn line" href="#docs">Read the docs</a></p></div>
+</section>
+
+<section data-view="templates" hidden>
+  <div class="band red slim"><h1>Templates</h1><p>Open one, press Run with the sample data, then swap in your own apps.</p></div>
+  <div class="band"><div class="cards wide" id="all-templates"></div></div>
+</section>
+
+<section data-view="pricing" hidden>
+  <div class="band red slim"><h1>Pricing</h1><p>Pay for runs, not steps. A run is one trip through a workflow, however many stops it makes.</p></div>
+  <div class="band">
+    <div class="plans" id="plans"></div>
+    <p class="small">Sample prices, ready to be replaced with your own. No payments are taken on this site.</p>
+    <h2>Work out your runs</h2>
+    <div class="two calc"><div><label for="per-day">Things that happen per day</label><input id="per-day" type="range" min="10" max="2000" step="10" value="150"><output id="per-day-out" for="per-day"></output></div><p id="calc-out" class="big"></p></div>
+  </div>
+</section>
+
+<section data-view="docs" hidden>
+  <div class="band red slim"><h1>Docs</h1><p>Everything you need to build a workflow, connect it and host it yourself.</p></div>
+  <div class="band docs">
+    <h2>Build your first workflow</h2>
+    <ol class="steps"><li><b>Open a template.</b> Support triage is loaded the first time you open the editor.</li><li><b>Press Run.</b> The sample data under Test data goes in at the start step.</li><li><b>Click a stop.</b> Change its settings on the right, then run again to see the difference.</li><li><b>Connect another.</b> Pick a step from the list to add it after the selected stop, or drag from a stop's small circle to any other stop.</li><li><b>Switch it on.</b> On a server, webhook and schedule workflows run by themselves once live.</li></ol>
+    <h2>Use the output of earlier steps</h2>
+    <p>Put a step's id and a field in double braces. The settings panel lists what you can use, and each entry copies itself when clicked.</p>
+    <pre><code>{{trigger.email}}      a field of the starting data
+{{classify.label}}     what the Classify step chose
+{{call.body.items}}    part of an API's answer
+{{input.text}}         whatever came from the step just before</code></pre>
+    <h2>Start a workflow from another app</h2>
+    <p>Send JSON to the webhook address shown on the start step. The server answers 202 straight away and runs the workflow after.</p>
+    <pre><code>curl -X POST https://your-server/hooks/YOUR_TOKEN \
+  -H "Content-Type: application/json" \
+  -d '{"email": "sam@example.com", "message": "I was charged twice"}'</code></pre>
+    <p>Anyone who has the address can start the workflow, so treat it like a password.</p>
+    <h2>Step reference</h2>
+    <div id="reference"></div>
+    <h2>Host it yourself</h2>
+    <p>The server is a single Node process with a SQLite file. It needs Node 22.13 or later.</p>
+    <pre><code>npm install
+ANTHROPIC_API_KEY=... npm start</code></pre>
+    <div class="scroll"><table><thead><tr><th>Setting</th><th>What it does</th></tr></thead><tbody>
+      <tr><td><code>ANTHROPIC_API_KEY</code></td><td>Connects the AI steps and Draw it</td></tr>
+      <tr><td><code>AI_DAILY_LIMIT</code></td><td>AI steps per account per day, 200 unless set</td></tr>
+      <tr><td><code>RESEND_API_KEY</code>, <code>MAIL_FROM</code></td><td>Turn on the Send email step</td></tr>
+      <tr><td><code>SECURE_COOKIES=1</code></td><td>Set this when the site is served over HTTPS</td></tr>
+      <tr><td><code>PORT</code>, <code>DATABASE</code></td><td>Where to listen and where to keep the data</td></tr></tbody></table></div>
+    <h2>Limits worth knowing</h2>
+    <ul><li>A run carries one item. There is no loop step yet.</li><li>Outgoing requests stop after 20 seconds or 1 MB, do not follow redirects, and cannot reach private networks.</li><li>Five runs per account can go at once. The last 1,000 are kept and the newest 50 shown.</li></ul>
+  </div>
+</section>
+
+<section data-view="app" class="app" hidden>
+  <h1 class="vh">Workflow editor</h1>
+  <div class="bar">
+    <label class="vh" for="pick">Workflow</label><select id="pick"></select>
+    <label class="vh" for="wf-name">Name</label><input id="wf-name" maxlength="80">
+    <button class="btn quiet" id="new">New</button><button class="btn quiet" id="del-wf">Delete</button>
+    <span class="grow"></span>
+    <label class="switch" id="live-wrap"><input type="checkbox" id="live"> Live</label>
+    <button class="btn quiet" id="account"></button>
+    <button class="btn go" id="run">Run</button>
+  </div>
+  <p class="notice" id="notice"></p>
+  <div class="tabs" role="tablist" aria-label="Editor views"><button role="tab" data-tab="edit" aria-selected="true">Map</button><button role="tab" data-tab="runs" aria-selected="false">Runs</button><button role="tab" data-tab="records" aria-selected="false">Records</button></div>
+  <div class="work" data-pane="edit">
+    <div class="palette" id="palette" aria-label="Add a step"></div>
+    <div class="canvas"><svg id="canvas" aria-label="Workflow map"><g id="world"></g></svg>
+      <div class="tools"><button id="undo" title="Undo">Undo</button><button id="redo" title="Redo">Redo</button><button id="tidy" title="Lay the map out again">Tidy</button><button id="zout" aria-label="Zoom out">−</button><button id="zin" aria-label="Zoom in">+</button><button id="fit">Fit</button></div></div>
+    <aside id="side" aria-label="Settings"></aside>
+  </div>
+  <div class="pane" data-pane="runs" hidden></div>
+  <div class="pane" data-pane="records" hidden></div>
+</section>
+</main>
+
+<footer><a class="brand" href="#home">Railhand</a><nav aria-label="Footer"><a href="#templates">Templates</a><a href="#pricing">Pricing</a><a href="#docs">Docs</a><a href="#app">Editor</a></nav><p>AI steps are done by Claude and can be wrong. Keep a person on anything that matters.</p></footer>
+
+<dialog id="dlg-new" aria-labelledby="new-h"><form class="ask" id="ask-app"><h2 id="new-h">New workflow</h2>
+  <label for="ask-app-text">Describe it and Claude will draw it</label><textarea id="ask-app-text" rows="4" placeholder="Every hour, check our site and warn us in Slack if it is down."></textarea>
+  <p class="err" id="ask-err" role="alert"></p>
+  <div class="row"><button class="btn go" id="ask-go">Draw it</button><button type="button" class="btn quiet" id="blank">Start blank</button><button type="button" class="btn quiet" id="import">Paste JSON</button><button type="button" class="btn quiet" data-close>Cancel</button></div></form></dialog>
+<dialog id="dlg-auth" aria-labelledby="auth-h"><form id="auth"><h2 id="auth-h">Sign in</h2>
+  <label for="email">Email</label><input id="email" type="email" autocomplete="email" required>
+  <label for="password">Password, at least 10 characters</label><input id="password" type="password" autocomplete="current-password" minlength="10" required>
+  <p class="err" id="auth-err" role="alert"></p>
+  <div class="row"><button class="btn go" value="login">Sign in</button><button class="btn quiet" value="signup">Create account</button><button type="button" class="btn quiet" data-close>Cancel</button></div></form></dialog>
+<div id="toast" role="status" hidden></div>
+<script type="module" src="main.js"></script>
+</body>
+</html>
