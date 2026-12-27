@@ -89,3 +89,4 @@ footer{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:center;padding:24px 
 @media(max-width:760px){.lead,.two{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:520px){.top nav{width:100%;justify-content:space-between}.top nav a:not(.btn){padding:10px 2px}.top .btn{padding-inline:12px}.bar select,.bar #wf-name{width:calc(50% - 4px)}.log summary,.log .line{grid-template-columns:minmax(0,1fr) auto}.log small{display:none}.board{padding:14px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#sample{min-height:170px}
